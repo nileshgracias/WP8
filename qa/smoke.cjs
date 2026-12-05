@@ -94,4 +94,20 @@ await page.evaluate(()=>delete document.querySelector('main').dataset.printUnit)
 console.log('Three print selections verified on '+engine);
 console.log('Responsive layout checks and visual artifacts generated on '+engine);
 
+
+for(let i=0;i<8;i++){
+ await page.evaluate(i=>i<4?station(i):[resolutionLab,storageLab,formatLab,compressionLab][i-4](),i);
+ const nav=page.getByRole('navigation',{name:'Abschnitte dieser Lernstation'});
+ assert.equal(await nav.count(),1);
+ for(const label of ['Einstieg','Grundlagenwissen','Experimentieren','Übungsaufgaben','Challenge','Merkwissen','Lernzielkontrolle']){
+  const b=nav.getByRole('button',{name:label,exact:true});assert.equal(await b.count(),1,'Missing '+label+' station '+i);
+  await b.focus();await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(()=>document.activeElement.textContent.trim()),label==='Einstieg'?'Warum lerne ich das?':label);
+  assert.ok(await b.evaluate(e=>e.getBoundingClientRect().height>=44));
+ }
+ const back=page.getByRole('button',{name:'↑ Zur Abschnittsauswahl',exact:true});await back.focus();await page.keyboard.press('Enter');assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Einstieg');
+ await page.emulateMedia({media:'print'});assert.equal(await nav.isVisible(),false);await page.emulateMedia({media:'screen'});
+}
+console.log('Keyboard section navigation verified for eight stations on '+engine);
+
 assert.deepEqual(errors,[]);console.log('Smoke tests passed');}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
