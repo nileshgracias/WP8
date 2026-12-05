@@ -1,8 +1,8 @@
-const {chromium}=require('playwright');
+const playwright=require('playwright');const engine=process.env.BROWSER||'chromium';
 const assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
-(async()=>{const browser=await chromium.launch({headless:true});try{const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(path.resolve('index.html')).href);for(let i=0;i<4;i++){await page.evaluate(i=>station(i),i);await page.locator('#lab').waitFor();assert.equal(await page.locator('#quiz fieldset').count(),5);console.log('Station',i+1,'loaded');}
+(async()=>{const browser=await playwright[engine].launch({headless:true});try{const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(path.resolve('index.html')).href);for(let i=0;i<4;i++){await page.evaluate(i=>station(i),i);await page.locator('#lab').waitFor();assert.equal(await page.locator('#quiz fieldset').count(),5);console.log('Station',i+1,'loaded');}
 await page.evaluate(()=>station(0));await page.selectOption('#dimension','4');assert.equal(await page.locator('#pixelboard button').count(),16);const bits=(await page.locator('#binary').innerText()).replace(/\s/g,'');for(let i=0;i<bits.length;i++)if(bits[i]==='1')await page.locator('#pixelboard button').nth(i).click();await page.click('#pixelcheck');assert.match(await page.locator('#pixelstatus').innerText(),/richtig gelöst/);
 await page.evaluate(()=>station(1));await page.selectOption('#rgbmode','code');for(let i=0;i<8;i++){assert.ok(await page.locator('#rgbmission').innerText());await page.click('#rgbnext');}
 await page.evaluate(()=>station(2));await page.selectOption('#zres','64');assert.match(await page.locator('#zinfo').innerText(),/4096/);
@@ -55,5 +55,18 @@ assert.deepEqual(await page.evaluate(s=>cleanState(s),combined),combined);
 await page.evaluate(()=>review());await page.click('#revMix');assert.equal(await page.locator('#revQuestions fieldset').count(),10);await page.locator('#revQuestions button').click();assert.match(await page.locator('#revQuestions [role=status]').innerText(),/0 von 10/);
 await page.evaluate(()=>notes());assert.match(await page.locator('main').innerText(),/Lernzettel · UE 2/);await page.evaluate(()=>glossary());assert.match(await page.locator('main').innerText(),/Glossar · UE 2/);
 console.log('UE2 navigation, experiments, challenge thresholds, persistence and review passed');
+
+
+await page.evaluate(()=>home());const full=await page.evaluate(()=>JSON.parse(JSON.stringify(learning)));
+const dp=page.waitForEvent('download');await page.click('#saveAllLearning');const file=await dp;const fullExport=JSON.parse(await fs.readFile(await file.path(),'utf8'));assert.deepEqual(fullExport,full);
+const fresh=await browser.newPage();fresh.on('pageerror',e=>errors.push(e.message));await fresh.goto(pathToFileURL(path.resolve('index.html')).href);
+async function loadFile(obj){fresh.once('dialog',d=>d.accept());await fresh.locator('#globalLearningFile').setInputFiles({name:'learning.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(obj))});await fresh.waitForFunction(()=>document.querySelector('#globalLearningStatus').textContent==='Lernstand geladen.');}
+await loadFile(fullExport);assert.deepEqual(await fresh.evaluate(()=>learning),fullExport);await fresh.reload();assert.deepEqual(await fresh.evaluate(()=>learning),fullExport);
+for(let i=0;i<4;i++){await fresh.evaluate(i=>station(i),i);assert.deepEqual(await fresh.evaluate(()=>document.querySelector('#lab').wpState()),fullExport.stations['ue1-'+i].lab);await fresh.evaluate(i=>[resolutionLab,storageLab,formatLab,compressionLab][i](),i);assert.deepEqual(await fresh.evaluate(i=>readUE2Lab(i),i),fullExport.stations['ue2-'+i].lab);}
+await fresh.evaluate(()=>home());await loadFile(exported);assert.deepEqual(await fresh.evaluate(()=>learning),exported);await fresh.reload();assert.deepEqual(await fresh.evaluate(()=>learning),exported);
+await fresh.evaluate(()=>{localStorage.removeItem(stateKey);localStorage.setItem('wp8-ue1',JSON.stringify({0:true,2:true}))});await fresh.reload();assert.deepEqual(await fresh.evaluate(()=>progress),{0:true,2:true});
+await fresh.evaluate(()=>{resolutionLab();const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===stateKey)throw new DOMException('Simulated quota','QuotaExceededError');return original.call(this,k,v)}});
+await fresh.selectOption('#u2res','128');const fallback=fresh.waitForEvent('download');await fresh.click('#saveAllLearning');const backup=JSON.parse(await fs.readFile(await (await fallback).path(),'utf8'));assert.equal(backup.stations['ue2-0'].lab.u2res,'128');assert.match(await fresh.locator('#globalLearningStatus').innerText(),/Browserspeicher nicht verfügbar/);await fresh.close();
+console.log('Combined file export/import, UE1 migration and simulated quota fallback passed on '+engine);
 
 assert.deepEqual(errors,[]);console.log('Smoke tests passed');}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
