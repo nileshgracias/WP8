@@ -102,7 +102,7 @@ for(let i=0;i<8;i++){
  for(const label of ['Einstieg','Grundlagenwissen','Experimentieren','Übungsaufgaben','Challenge','Merkwissen','Lernzielkontrolle']){
   const b=nav.getByRole('button',{name:label,exact:true});assert.equal(await b.count(),1,'Missing '+label+' station '+i);
   await b.focus();await page.keyboard.press('Enter');
-  assert.equal(await page.evaluate(()=>document.activeElement.textContent.trim()),label==='Einstieg'?'Warum lerne ich das?':label);
+  assert.equal(await page.evaluate(()=>document.activeElement.textContent.trim()),label==='Einstieg'?'Warum lerne ich das?':i===7&&label==='Experimentieren'?'Experimentieren – verlustfrei':label);
   assert.ok(await b.evaluate(e=>e.getBoundingClientRect().height>=44));
  }
  const back=page.getByRole('button',{name:'↑ Zur Abschnittsauswahl',exact:true});await back.focus();await page.keyboard.press('Enter');assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Einstieg');
