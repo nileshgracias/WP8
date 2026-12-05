@@ -69,4 +69,14 @@ await fresh.evaluate(()=>{resolutionLab();const original=Storage.prototype.setIt
 await fresh.selectOption('#u2res','128');const fallback=fresh.waitForEvent('download');await fresh.click('#saveAllLearning');const backup=JSON.parse(await fs.readFile(await (await fallback).path(),'utf8'));assert.equal(backup.stations['ue2-0'].lab.u2res,'128');assert.match(await fresh.locator('#globalLearningStatus').innerText(),/Browserspeicher nicht verfügbar/);await fresh.close();
 console.log('Combined file export/import, UE1 migration and simulated quota fallback passed on '+engine);
 
+
+const output=path.resolve('qa-artifacts',engine);await fs.mkdir(output,{recursive:true});
+for(const width of [375,768,1280]){
+ await page.setViewportSize({width,height:900});
+ const views=[['home',()=>home()],['ue1',()=>unitOne()],['ue2',()=>unitTwo()],['resolution',()=>resolutionLab()],['storage',()=>storageLab()],['format',()=>formatLab()],['compression',()=>compressionLab()],['notes',()=>notes()],['glossary',()=>glossary()],['review',()=>review()]];
+ for(const [name,fn] of views){await page.evaluate(fn);if(name==='format')await page.waitForFunction(()=>document.querySelectorAll('#fresults img').length===3&&[...document.querySelectorAll('#fresults img')].every(i=>i.complete&&i.naturalWidth>0));if(name==='compression')await page.waitForFunction(()=>document.querySelector('#cresult').textContent.includes('JPEG-Datei'));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Overflow '+name+' '+width);await page.screenshot({path:path.join(output,name+'-'+width+'.png'),fullPage:true});}
+}
+await page.evaluate(()=>notes());await page.emulateMedia({media:'print'});assert.equal(await page.locator('header').isVisible(),false);assert.match(await page.locator('main').innerText(),/Lernzettel · UE 2/);await page.screenshot({path:path.join(output,'notes-print.png'),fullPage:true});if(engine==='chromium')await page.pdf({path:path.join(output,'lernzettel.pdf'),preferCSSPageSize:true,printBackground:true});await page.emulateMedia({media:'screen'});
+console.log('Responsive layout checks and visual artifacts generated on '+engine);
+
 assert.deepEqual(errors,[]);console.log('Smoke tests passed');}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
