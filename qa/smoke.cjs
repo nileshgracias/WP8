@@ -83,7 +83,10 @@ for(const [label,mode] of [['UE 1 drucken','1'],['UE 2 drucken','2'],['Alle Lern
  assert.equal(await page.evaluate(()=>window.testPrintUnit),mode);
  await page.evaluate(mode=>document.querySelector('main').dataset.printUnit=mode,mode);
  await page.emulateMedia({media:'print'});
- for(const i of ['1','2'])assert.equal(await page.locator('[data-note-unit="'+i+'"]').isVisible(),mode==='all'||mode===i);
+ for(const i of ['1','2']){const group=page.locator('[data-note-unit="'+i+'"]');assert.equal(await group.count(),i==='1'?5:1);for(const a of await group.all())assert.equal(await a.isVisible(),mode==='all'||mode===i);}
+ assert.equal(await page.locator('main article:visible').count(),mode==='1'?5:mode==='2'?1:6);
+ assert.equal(await page.getByRole('heading',{name:'Lernzettel · UE 2',exact:true}).isVisible(),mode!=='1');
+ assert.equal(await page.getByRole('heading',{name:'Pixellabor',exact:true}).isVisible(),mode!=='2');
  if(engine==='chromium')await page.pdf({path:path.join(output,'lernzettel-'+mode+'.pdf'),preferCSSPageSize:true,printBackground:true});
  await page.emulateMedia({media:'screen'});
 }
