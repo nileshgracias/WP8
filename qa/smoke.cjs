@@ -77,6 +77,18 @@ for(const width of [375,768,1280]){
  for(const [name,fn] of views){await page.evaluate(fn);if(name==='format')await page.waitForFunction(()=>document.querySelectorAll('#fresults img').length===3&&[...document.querySelectorAll('#fresults img')].every(i=>i.complete&&i.naturalWidth>0));if(name==='compression')await page.waitForFunction(()=>document.querySelector('#cresult').textContent.includes('JPEG-Datei'));await page.screenshot({path:path.join(output,name+'-'+width+'.png'),fullPage:true});const layout=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&e.getBoundingClientRect().width>0).slice(0,15).map(e=>({tag:e.tagName,id:e.id,cls:String(e.className),right:Math.round(e.getBoundingClientRect().right),text:e.textContent.slice(0,80)}))}));assert.ok(layout.scroll<=width+1,'Overflow '+name+' '+width+' '+JSON.stringify(layout));}
 }
 await page.evaluate(()=>notes());await page.emulateMedia({media:'print'});assert.equal(await page.locator('header').isVisible(),false);assert.match(await page.locator('main').innerText(),/Lernzettel · UE 2/);await page.screenshot({path:path.join(output,'notes-print.png'),fullPage:true});if(engine==='chromium')await page.pdf({path:path.join(output,'lernzettel.pdf'),preferCSSPageSize:true,printBackground:true});await page.emulateMedia({media:'screen'});
+await page.evaluate(()=>{window.print=()=>{window.testPrintUnit=document.querySelector('main').dataset.printUnit}});
+for(const [label,mode] of [['UE 1 drucken','1'],['UE 2 drucken','2'],['Alle Lernzettel drucken','all']]){
+ await page.getByRole('button',{name:label,exact:true}).click();
+ assert.equal(await page.evaluate(()=>window.testPrintUnit),mode);
+ await page.evaluate(mode=>document.querySelector('main').dataset.printUnit=mode,mode);
+ await page.emulateMedia({media:'print'});
+ for(const i of ['1','2'])assert.equal(await page.locator('[data-note-unit="'+i+'"]').isVisible(),mode==='all'||mode===i);
+ if(engine==='chromium')await page.pdf({path:path.join(output,'lernzettel-'+mode+'.pdf'),preferCSSPageSize:true,printBackground:true});
+ await page.emulateMedia({media:'screen'});
+}
+await page.evaluate(()=>delete document.querySelector('main').dataset.printUnit);
+console.log('Three print selections verified on '+engine);
 console.log('Responsive layout checks and visual artifacts generated on '+engine);
 
 assert.deepEqual(errors,[]);console.log('Smoke tests passed');}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
