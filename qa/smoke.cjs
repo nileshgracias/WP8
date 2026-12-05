@@ -110,4 +110,18 @@ for(let i=0;i<8;i++){
 }
 console.log('Keyboard section navigation verified for eight stations on '+engine);
 
+
+ // Keyboard interaction: fresh context avoids restored experiment settings.
+ const kb=await browser.newPage();await kb.goto(pathToFileURL(path.resolve('index.html')).href);
+ async function key(sel,k){await kb.locator(sel).focus();await kb.keyboard.press(k)}
+ await kb.evaluate(()=>station(0));const pixel=kb.locator('#pixelboard button').first();const before=await pixel.getAttribute('aria-pressed');await pixel.focus();await kb.keyboard.press('Space');assert.notEqual(await pixel.getAttribute('aria-pressed'),before);assert.equal(await pixel.evaluate(e=>e===document.activeElement),true);
+ await kb.evaluate(()=>station(1));const rgb=kb.locator('#lab input[type=range]').first();await rgb.focus();await kb.keyboard.press('Home');await kb.keyboard.press('ArrowRight');assert.equal(await rgb.inputValue(),'1');
+ await kb.evaluate(()=>station(2));const smooth=kb.locator('#zsmooth');const checked=await smooth.isChecked();await key('#zsmooth','Space');assert.equal(await smooth.isChecked(),!checked);
+ await kb.evaluate(()=>station(3));await kb.selectOption('#omode','creative');const count=await kb.evaluate(()=>document.querySelector('#lab').wpState().objects.length);await key('#oadd','Enter');assert.equal(await kb.evaluate(()=>document.querySelector('#lab').wpState().objects.length),count+1);
+ await kb.evaluate(()=>resolutionLab());await key('#u2res','End');await kb.keyboard.press('Tab');assert.equal(await kb.locator('#u2res').inputValue(),'128');assert.match(await kb.locator('#u2info').innerText(),/16384/);
+ await kb.evaluate(()=>storageLab());await key('#sw','ControlOrMeta+a');await kb.keyboard.type('800');assert.equal(await kb.locator('#sw').inputValue(),'800');
+ await kb.evaluate(()=>formatLab());await key('#fmotif','End');await kb.keyboard.press('Tab');assert.equal(await kb.locator('#fmotif').inputValue(),'gradient');await kb.waitForFunction(()=>document.querySelectorAll('#fresults img').length===3&&[...document.querySelectorAll('#fresults img')].every(i=>i.complete&&i.naturalWidth>0));
+ await kb.evaluate(()=>compressionLab());await key('#rleinput','ControlOrMeta+a');await kb.keyboard.type('111100');assert.match(await kb.locator('#rleout').innerText(),/\(4,1\).*\(2,0\)/);await key('#cquality','End');assert.equal(await kb.locator('#cquality').inputValue(),'100');
+ await kb.close();console.log('Representative keyboard interactions verified in all eight labs on '+engine);
+
 assert.deepEqual(errors,[]);console.log('Smoke tests passed');}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
